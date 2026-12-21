@@ -20,13 +20,24 @@ jobs:
         with:
           channel: stable
 
-      - name: Create Flutter project files
-        run: flutter create --org com.muzz --project-name kallan_police --platforms android .
+      - name: Create Android shell
+        run: flutter create --org com.muzz --project-name kallan_police --platforms android build_app
+
+      - name: Copy our code
+        run: |
+          rm -rf build_app/lib build_app/test
+          cp -r lib build_app/lib
+          cp pubspec.yaml build_app/pubspec.yaml
+          if [ -d test ]; then cp -r test build_app/test; fi
+
+      - name: Set app name
+        run: sed -i 's/android:label="[^"]*"/android:label="കള്ളൻ AND പോലീസ്"/' build_app/android/app/src/main/AndroidManifest.xml
 
       - name: Build APK
+        working-directory: build_app
         run: flutter build apk --release
 
       - uses: actions/upload-artifact@v4
         with:
           name: muzz-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: build_app/build/app/outputs/flutter-apk/app-release.apk
