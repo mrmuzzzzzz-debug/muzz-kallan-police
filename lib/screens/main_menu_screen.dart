@@ -1,20 +1,68 @@
 import 'package:flutter/material.dart';
 import '../core/constants/app_info.dart';
 import '../core/theme/app_theme.dart';
+import '../models/player_profile.dart';
+import '../services/profile_storage.dart';
 import '../widgets/muzz_buttons.dart';
+import '../widgets/player_shirt_icon.dart';
 import 'play_mode_screen.dart';
+import 'profile_screen.dart';
 
-class MainMenuScreen extends StatelessWidget {
+class MainMenuScreen extends StatefulWidget {
   const MainMenuScreen({super.key});
 
-  void _soon(BuildContext context, String text) {
+  @override
+  State<MainMenuScreen> createState() => _MainMenuScreenState();
+}
+
+class _MainMenuScreenState extends State<MainMenuScreen> {
+  PlayerProfile? _profile;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshProfile();
+  }
+
+  Future<void> _refreshProfile() async {
+    final p = await ProfileStorage.load();
+    if (!mounted) return;
+    setState(() => _profile = p);
+  }
+
+  void _soon(String text) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
+  Future<void> _openProfile() async {
+    await Navigator.of(context).push<PlayerProfile>(
+      MaterialPageRoute(builder: (_) => const ProfileScreen()),
+    );
+    _refreshProfile();
+  }
+
+  Future<void> _onPlay() async {
+    var profile = _profile ?? await ProfileStorage.load();
+    if (profile == null) {
+      if (!mounted) return;
+      _soon('Create your profile first');
+      profile = await Navigator.of(context).push<PlayerProfile>(
+        MaterialPageRoute(builder: (_) => const ProfileScreen()),
+      );
+      _refreshProfile();
+      if (profile == null) return;
+    }
+    if (!mounted) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const PlayModeScreen()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final profile = _profile;
     return Scaffold(
       body: SafeArea(
         child: Padding(
@@ -27,21 +75,21 @@ class MainMenuScreen extends StatelessWidget {
                   SquareIconButton(
                     icon: Icons.person_outline,
                     tooltip: 'Profile',
-                    onPressed: () => _soon(context, 'Profile comes in Stage 3'),
+                    onPressed: _openProfile,
                   ),
                   SquareIconButton(
                     icon: Icons.settings_outlined,
                     tooltip: 'Settings',
-                    onPressed: () => _soon(context, 'Settings come in Stage 7'),
+                    onPressed: () => _soon('Settings come in Stage 7'),
                   ),
                 ],
               ),
-              const Expanded(
+              Expanded(
                 child: Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Row(
+                      const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(Icons.masks, size: 44, color: AppColors.gold),
@@ -50,8 +98,8 @@ class MainMenuScreen extends StatelessWidget {
                               size: 44, color: AppColors.blue),
                         ],
                       ),
-                      SizedBox(height: 20),
-                      Text(
+                      const SizedBox(height: 20),
+                      const Text(
                         AppInfo.gameTitle,
                         textAlign: TextAlign.center,
                         style: TextStyle(
@@ -61,24 +109,33 @@ class MainMenuScreen extends StatelessWidget {
                           height: 1.3,
                         ),
                       ),
-                      SizedBox(height: 8),
-                      Text('by ${AppInfo.companyName}',
+                      const SizedBox(height: 8),
+                      const Text('by ${AppInfo.companyName}',
                           style:
                               TextStyle(fontSize: 14, color: AppColors.muted)),
+                      if (profile != null) ...[
+                        const SizedBox(height: 24),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            PlayerShirtIcon(
+                                color: profile.shirt.color, size: 28),
+                            const SizedBox(width: 10),
+                            Text(profile.name,
+                                style: const TextStyle(
+                                    fontSize: 16, fontWeight: FontWeight.w600)),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),
               ),
-              GoldButton(
-                label: 'PLAY',
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const PlayModeScreen()),
-                ),
-              ),
+              GoldButton(label: 'PLAY', onPressed: _onPlay),
               const SizedBox(height: 14),
               SoftButton(
                 label: 'RULES',
-                onPressed: () => _soon(context, 'Rules come in Stage 7'),
+                onPressed: () => _soon('Rules come in Stage 7'),
               ),
               const SizedBox(height: 16),
               const Text('3–10 players',
