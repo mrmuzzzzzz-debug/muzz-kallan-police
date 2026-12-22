@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
+import '../services/app_settings.dart';
 
 /// One "player took a card" event.
 class PickEvent {
@@ -128,6 +129,17 @@ class _CardTableState extends State<CardTable> {
   // ---------- Intro: fall, then shuffle ----------
 
   Future<void> _intro() async {
+    if (!AppSettings.animations) {
+      setState(() {
+        _slideMs = 0;
+        for (int i = 0; i < widget.count; i++) {
+          _fell[i] = true;
+        }
+        _ready = true;
+      });
+      widget.onReady?.call();
+      return;
+    }
     for (int i = 0; i < widget.count; i++) {
       await Future.delayed(const Duration(milliseconds: 120));
       if (!mounted) return;
@@ -164,6 +176,10 @@ class _CardTableState extends State<CardTable> {
 
   Future<void> _playTake(int card) async {
     if (!mounted) return;
+    if (!AppSettings.animations) {
+      setState(() => _gone.add(card));
+      return;
+    }
     final target = _cardCenter(card);
     final startX = _size.width + 30;
     final y = target.dy - 28;
