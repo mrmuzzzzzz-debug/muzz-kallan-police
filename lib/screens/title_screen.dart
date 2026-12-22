@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import '../core/constants/app_images.dart';
 import '../core/constants/app_info.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/fade_route.dart';
+import '../widgets/sprite_image.dart';
 import 'main_menu_screen.dart';
 
 class TitleScreen extends StatefulWidget {
@@ -23,6 +25,8 @@ class _TitleScreenState extends State<TitleScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final width =
+        (MediaQuery.of(context).size.width - 48).clamp(200.0, 420.0).toDouble();
     return Scaffold(
       body: Center(
         child: TweenAnimationBuilder<double>(
@@ -31,32 +35,18 @@ class _TitleScreenState extends State<TitleScreen> {
           curve: Curves.easeOut,
           builder: (context, v, child) => Opacity(
             opacity: v,
-            child: Transform.translate(offset: Offset(0, 20 * (1 - v)), child: child),
+            child: Transform.translate(
+                offset: Offset(0, 20 * (1 - v)), child: child),
           ),
-          child: const Column(
+          child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.masks, size: 48, color: AppColors.gold),
-                  SizedBox(width: 20),
-                  Icon(Icons.shield_outlined, size: 48, color: AppColors.blue),
-                ],
+              Semantics(
+                label: AppInfo.gameTitle,
+                child: SpriteImage(sprite: AppImages.titleLogo, width: width),
               ),
-              SizedBox(height: 24),
-              Text(
-                AppInfo.gameTitle,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 36,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.gold,
-                  height: 1.3,
-                ),
-              ),
-              SizedBox(height: 12),
-              Text('by ${AppInfo.companyName}',
+              const SizedBox(height: 12),
+              const Text('by ${AppInfo.companyName}',
                   style: TextStyle(fontSize: 14, color: AppColors.muted)),
             ],
           ),
