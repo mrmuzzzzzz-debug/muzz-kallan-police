@@ -6,6 +6,7 @@ import '../game_logic/game_engine.dart';
 import '../models/game_player.dart';
 import '../models/round_result.dart';
 import '../services/offline/ai_players.dart';
+import '../widgets/card_table.dart';
 import '../widgets/muzz_buttons.dart';
 import '../widgets/player_shirt_icon.dart';
 
@@ -47,8 +48,8 @@ class _OfflineGameScreenState extends State<OfflineGameScreen> {
   late final GameEngine _engine;
 
   _Phase _phase = _Phase.roundIntro;
-  Set<int> _taken = {};
-  List<double> _angles = [];
+  List<PickEvent> _picks = [];
+  bool _tableReady = false;
   int? _myCard;
   bool _busy = false;
   Timer? _timer;
@@ -82,12 +83,12 @@ class _OfflineGameScreenState extends State<OfflineGameScreen> {
   void _prepareRound() {
     _engine.startRound();
     _phase = _Phase.roundIntro;
-    _taken = {};
+    _picks = [];
+    _tableReady = false;
     _myCard = null;
     _busy = false;
     _selectedGuess = null;
     _result = null;
-    _angles = List.generate(_count, (_) => (_rnd.nextDouble() - 0.5) * 0.4);
   }
 
   void _scheduleCardPhase() {
@@ -104,23 +105,28 @@ class _OfflineGameScreenState extends State<OfflineGameScreen> {
   }
 
   Future<void> _onPickCard(int index) async {
-    if (_busy || _taken.contains(index)) return;
+    if (_busy) return;
+    final me = _player(_me);
     setState(() {
       _busy = true;
       _myCard = index;
-      _taken.add(index);
+      _picks.add(PickEvent(card: index, name: me.name, color: me.shirt.color));
     });
-    final aiCount = widget.players.where((p) => !p.isHuman).length;
-    for (int k = 0; k < aiCount; k++) {
-      await Future.delayed(const Duration(milliseconds: 450));
+
+    final ai = widget.players.where((p) => !p.isHuman).toList();
+    for (final p in ai) {
+      await Future.delayed(const Duration(milliseconds: 1100));
       if (!mounted) return;
+      final taken = _picks.map((e) => e.card).toSet();
       final free = [
         for (int i = 0; i < _count; i++)
-          if (!_taken.contains(i)) i
+          if (!taken.contains(i)) i
       ];
-      setState(() => _taken.add(free[_rnd.nextInt(free.length)]));
+      final card = free[_rnd.nextInt(free.length)];
+      setState(() => _picks
+          .add(PickEvent(card: card, name: p.name, color: p.shirt.color)));
     }
-    await Future.delayed(const Duration(milliseconds: 700));
+    await Future.delayed(const Duration(milliseconds: 1200));
     if (!mounted) return;
     setState(() {
       _phase = _Phase.roleReveal;
@@ -270,63 +276,54 @@ class _OfflineGameScreenState extends State<OfflineGameScreen> {
     );
   }
 
-  Widget _paper(int i) {
-    final taken = _taken.contains(i);
-    final mine = _myCard == i;
-    return GestureDetector(
-      onTap: () => _onPickCard(i),
-      child: AnimatedOpacity(
-        duration: const Duration(milliseconds: 250),
-        opacity: taken && !mine ? 0.3 : 1,
-        child: Transform.rotate(
-          angle: _angles[i],
-          child: Container(
-            width: 72,
-            height: 72,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                stops: [0.5, 0.5],
-                colors: [Color(0xFFF3EAD3), Color(0xFFD9CBA3)],
-              ),
-              borderRadius: BorderRadius.circular(8),
-              border: mine ? Border.all(color: AppColors.gold, width: 3) : null,
-              boxShadow: const [
-                BoxShadow(
-                    color: Color(0x59000000),
-                    blurRadius: 10,
-                    offset: Offset(0, 5)),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _pickCard() {
+    final hint = !_tableReady
+        ? 'Cards are being shuffled…'
+        : (_myCard == null
+            ? 'Tap one card. Your role stays secret.'
+            : 'Others are picking…');
     return Column(
       children: [
         _heading('ROUND ${_engine.currentRound}', 'Pick a paper card'),
+        const SizedBox(height: 16),
+        CardTable(
+          count: _count,
+          picks: _picks,
+          myCard: _myCard,
+          onPick: _onPickCard,
+          onReady: () {
+            if (mounted) setState(() => _tableReady = true);
+          },
+          height: 360,
+        ),
+        const SizedBox(height: 14),
+        Text('Picked ${_picks.length} / $_count',
+            style: const TextStyle(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 4),
+        Text(hint,
+            style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+        const SizedBox(height: 10),
         Expanded(
-          child: Center(
+          child: SingleChildScrollView(
             child: Wrap(
               alignment: WrapAlignment.center,
-              spacing: 14,
-              runSpacing: 18,
-              children: [for (int i = 0; i < _count; i++) _paper(i)],
+              spacing: 12,
+              runSpacing: 6,
+              children: [
+                for (final e in _picks)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      PlayerShirtIcon(color: e.color, size: 18),
+                      const SizedBox(width: 4),
+                      Text(e.name,
+                          style: const TextStyle(
+                              fontSize: 13, color: AppColors.cream)),
+                    ],
+                  ),
+              ],
             ),
           ),
-        ),
-        Text('Picked ${_taken.length} / $_count',
-            style: const TextStyle(fontWeight: FontWeight.w700)),
-        const SizedBox(height: 6),
-        Text(
-          _myCard == null
-              ? 'Tap one card. Your role stays secret.'
-              : 'Others are picking…',
-          style: const TextStyle(fontSize: 13, color: AppColors.muted),
         ),
       ],
     );
