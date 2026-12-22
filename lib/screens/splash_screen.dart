@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/constants/app_images.dart';
 import '../core/constants/app_info.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/fade_route.dart';
@@ -38,21 +39,13 @@ class _SplashScreenState extends State<SplashScreen> {
               ),
               child: Column(
                 children: [
-                  Container(
-                    width: 96,
-                    height: 96,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: AppColors.gold,
-                      borderRadius: BorderRadius.circular(28),
-                    ),
-                    child: const Text(
-                      AppInfo.logoLetter,
-                      style: TextStyle(
-                        fontSize: 48,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.navy,
-                      ),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(28),
+                    child: Image.asset(
+                      AppImages.muzzLogo,
+                      width: 120,
+                      height: 120,
+                      fit: BoxFit.cover,
                     ),
                   ),
                   const SizedBox(height: 18),
