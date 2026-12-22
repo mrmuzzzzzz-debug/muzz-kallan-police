@@ -1,0 +1,589 @@
+import 'dart:async';
+import 'dart:math';
+import 'package:flutter/material.dart';
+import '../core/theme/app_theme.dart';
+import '../game_logic/game_engine.dart';
+import '../models/game_player.dart';
+import '../models/round_result.dart';
+import '../services/offline/ai_players.dart';
+import '../widgets/muzz_buttons.dart';
+import '../widgets/player_shirt_icon.dart';
+
+enum _Phase {
+  roundIntro,
+  pickCard,
+  roleReveal,
+  policeReveal,
+  guess,
+  result,
+  roundScore,
+  finalBoard,
+}
+
+class OfflineGameScreen extends StatefulWidget {
+  final List<GamePlayer> players;
+  final int totalRounds;
+
+  const OfflineGameScreen({
+    super.key,
+    required this.players,
+    required this.totalRounds,
+  });
+
+  @override
+  State<OfflineGameScreen> createState() => _OfflineGameScreenState();
+}
+
+class _OfflineGameScreenState extends State<OfflineGameScreen> {
+  static const String _me = 'you';
+
+  /// How long your secret role stays on screen before the police appears.
+  static const Duration _roleShowTime = Duration(seconds: 10);
+
+  /// How long the police is shown before the next step starts by itself.
+  static const Duration _policeShowTime = Duration(seconds: 3);
+
+  final Random _rnd = Random();
+  late final GameEngine _engine;
+
+  _Phase _phase = _Phase.roundIntro;
+  Set<int> _taken = {};
+  List<double> _angles = [];
+  int? _myCard;
+  bool _busy = false;
+  Timer? _timer;
+  String? _selectedGuess;
+  RoundResult? _result;
+
+  int get _count => widget.players.length;
+
+  GamePlayer _player(String id) =>
+      widget.players.firstWhere((p) => p.id == id);
+
+  @override
+  void initState() {
+    super.initState();
+    _engine = GameEngine(
+      playerIds: widget.players.map((p) => p.id).toList(),
+      totalRounds: widget.totalRounds,
+    );
+    _prepareRound();
+    _scheduleCardPhase();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  // ---------- Round flow ----------
+
+  void _prepareRound() {
+    _engine.startRound();
+    _phase = _Phase.roundIntro;
+    _taken = {};
+    _myCard = null;
+    _busy = false;
+    _selectedGuess = null;
+    _result = null;
+    _angles = List.generate(_count, (_) => (_rnd.nextDouble() - 0.5) * 0.4);
+  }
+
+  void _scheduleCardPhase() {
+    _timer?.cancel();
+    _timer = Timer(const Duration(milliseconds: 1600), () {
+      if (!mounted) return;
+      setState(() => _phase = _Phase.pickCard);
+    });
+  }
+
+  void _nextRound() {
+    setState(_prepareRound);
+    _scheduleCardPhase();
+  }
+
+  Future<void> _onPickCard(int index) async {
+    if (_busy || _taken.contains(index)) return;
+    setState(() {
+      _busy = true;
+      _myCard = index;
+      _taken.add(index);
+    });
+    final aiCount = widget.players.where((p) => !p.isHuman).length;
+    for (int k = 0; k < aiCount; k++) {
+      await Future.delayed(const Duration(milliseconds: 450));
+      if (!mounted) return;
+      final free = [
+        for (int i = 0; i < _count; i++)
+          if (!_taken.contains(i)) i
+      ];
+      setState(() => _taken.add(free[_rnd.nextInt(free.length)]));
+    }
+    await Future.delayed(const Duration(milliseconds: 700));
+    if (!mounted) return;
+    setState(() {
+      _phase = _Phase.roleReveal;
+      _busy = false;
+    });
+    // Show the secret role for 10 seconds, then the police comes by itself.
+    _timer?.cancel();
+    _timer = Timer(_roleShowTime, _showPolice);
+  }
+
+  void _showPolice() {
+    if (!mounted) return;
+    setState(() => _phase = _Phase.policeReveal);
+    _timer?.cancel();
+    _timer = Timer(_policeShowTime, _afterPoliceReveal);
+  }
+
+  void _afterPoliceReveal() {
+    if (!mounted) return;
+    final police = _engine.policeId;
+    if (police == _me) {
+      setState(() => _phase = _Phase.guess);
+      return;
+    }
+    final candidates = widget.players
+        .map((p) => p.id)
+        .where((id) => id != police)
+        .toList();
+    final guess = AiPlayers.chooseGuess(candidates, _rnd);
+    final r = _engine.submitGuess(byPlayerId: police, guessId: guess);
+    setState(() {
+      _result = r;
+      _phase = _Phase.result;
+    });
+  }
+
+  void _submitMyGuess() {
+    final g = _selectedGuess;
+    if (g == null) return;
+    final r = _engine.submitGuess(byPlayerId: _me, guessId: g);
+    setState(() {
+      _result = r;
+      _phase = _Phase.result;
+    });
+  }
+
+  // ---------- Small helpers ----------
+
+  Widget _gold(String label, VoidCallback? onPressed) {
+    return Opacity(
+      opacity: onPressed == null ? 0.35 : 1,
+      child: IgnorePointer(
+        ignoring: onPressed == null,
+        child: GoldButton(label: label, onPressed: onPressed ?? () {}),
+      ),
+    );
+  }
+
+  Widget _heading(String title, [String? sub]) {
+    return Column(
+      children: [
+        Text(title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+        if (sub != null) ...[
+          const SizedBox(height: 6),
+          Text(sub,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 14, color: AppColors.muted)),
+        ],
+      ],
+    );
+  }
+
+  Widget _tile(
+    GamePlayer p, {
+    bool selected = false,
+    VoidCallback? onTap,
+    String? sub,
+    Widget? trailing,
+    Widget? leading,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: selected ? AppColors.gold : AppColors.border,
+                width: selected ? 2 : 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                if (leading != null) ...[leading, const SizedBox(width: 12)],
+                PlayerShirtIcon(color: p.shirt.color, size: 30),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        p.isHuman ? '${p.name} (You)' : p.name,
+                        style: const TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w600),
+                      ),
+                      if (sub != null)
+                        Text(sub,
+                            style: const TextStyle(
+                                fontSize: 13, color: AppColors.muted)),
+                    ],
+                  ),
+                ),
+                if (trailing != null) trailing,
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ---------- Phases ----------
+
+  Widget _roundIntro() {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('ROUND ${_engine.currentRound}',
+              style: const TextStyle(
+                  fontSize: 40,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.gold)),
+          const SizedBox(height: 8),
+          Text('of ${widget.totalRounds}  •  $_count players',
+              style: const TextStyle(fontSize: 14, color: AppColors.muted)),
+        ],
+      ),
+    );
+  }
+
+  Widget _paper(int i) {
+    final taken = _taken.contains(i);
+    final mine = _myCard == i;
+    return GestureDetector(
+      onTap: () => _onPickCard(i),
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 250),
+        opacity: taken && !mine ? 0.3 : 1,
+        child: Transform.rotate(
+          angle: _angles[i],
+          child: Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                stops: [0.5, 0.5],
+                colors: [Color(0xFFF3EAD3), Color(0xFFD9CBA3)],
+              ),
+              borderRadius: BorderRadius.circular(8),
+              border: mine ? Border.all(color: AppColors.gold, width: 3) : null,
+              boxShadow: const [
+                BoxShadow(
+                    color: Color(0x59000000),
+                    blurRadius: 10,
+                    offset: Offset(0, 5)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _pickCard() {
+    return Column(
+      children: [
+        _heading('ROUND ${_engine.currentRound}', 'Pick a paper card'),
+        Expanded(
+          child: Center(
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 14,
+              runSpacing: 18,
+              children: [for (int i = 0; i < _count; i++) _paper(i)],
+            ),
+          ),
+        ),
+        Text('Picked ${_taken.length} / $_count',
+            style: const TextStyle(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        Text(
+          _myCard == null
+              ? 'Tap one card. Your role stays secret.'
+              : 'Others are picking…',
+          style: const TextStyle(fontSize: 13, color: AppColors.muted),
+        ),
+      ],
+    );
+  }
+
+  Widget _roleReveal() {
+    final role = _engine.roleOf(_me);
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text('Your secret role',
+              style: TextStyle(fontSize: 14, color: AppColors.muted)),
+          const SizedBox(height: 16),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 40),
+            decoration: BoxDecoration(
+              color: AppColors.card,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: AppColors.gold, width: 2),
+            ),
+            child: Column(
+              children: [
+                Text(role.malayalam,
+                    style: const TextStyle(
+                        fontSize: 44,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.gold)),
+                const SizedBox(height: 6),
+                Text(role.english,
+                    style: const TextStyle(
+                        fontSize: 16, color: AppColors.muted)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _policeReveal() {
+    final police = _player(_engine.policeId);
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _heading('POLICE', 'This player is the Police'),
+          const SizedBox(height: 24),
+          _tile(police,
+              selected: true,
+              sub: police.id == _me ? 'You are the Police' : null,
+              leading: const Icon(Icons.shield_outlined,
+                  color: AppColors.blue, size: 28)),
+        ],
+      ),
+    );
+  }
+
+  Widget _guess() {
+    final others = widget.players.where((p) => p.id != _me).toList();
+    final selected = _selectedGuess;
+    return Column(
+      children: [
+        _heading('You are Police', 'Who is the Kallan?'),
+        const SizedBox(height: 20),
+        Expanded(
+          child: ListView(
+            children: [
+              for (final p in others)
+                _tile(p,
+                    selected: p.id == selected,
+                    onTap: () => setState(() => _selectedGuess = p.id)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (selected != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text('You chose: ${_player(selected).name}',
+                style: const TextStyle(
+                    fontWeight: FontWeight.w600, color: AppColors.gold)),
+          ),
+        _gold('CONTINUE', selected == null ? null : _submitMyGuess),
+      ],
+    );
+  }
+
+  Widget _resultView() {
+    final r = _result!;
+    final kallan = _player(r.kallanId);
+    final police = _player(r.policeId);
+    final accused = _player(r.policeGuessId);
+    return Column(
+      children: [
+        const Spacer(),
+        _heading(
+          r.caught ? 'KALLAN CAUGHT!' : 'KALLAN ESCAPED!',
+          '${police.name} accused ${accused.name}',
+        ),
+        const SizedBox(height: 24),
+        _tile(kallan,
+            selected: true,
+            sub: 'was the Kallan',
+            leading:
+                const Icon(Icons.masks, color: AppColors.gold, size: 28)),
+        const Spacer(),
+        _gold('CONTINUE', () => setState(() => _phase = _Phase.roundScore)),
+      ],
+    );
+  }
+
+  Widget _roundScore() {
+    final r = _result!;
+    final totals = _engine.totals;
+    final sorted = widget.players.toList()
+      ..sort((a, b) => totals[b.id]!.compareTo(totals[a.id]!));
+    return Column(
+      children: [
+        _heading('ROUND ${r.roundNumber} RESULTS'),
+        const SizedBox(height: 20),
+        Expanded(
+          child: ListView(
+            children: [
+              for (final p in sorted)
+                _tile(
+                  p,
+                  sub:
+                      '${r.roles[p.id]!.malayalam} • ${r.roles[p.id]!.english}',
+                  trailing: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('+${r.points[p.id]}',
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.gold)),
+                      Text('Total ${totals[p.id]}',
+                          style: const TextStyle(
+                              fontSize: 12, color: AppColors.muted)),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        _gold(
+          _engine.isFinished ? 'FINAL LEADERBOARD' : 'NEXT ROUND',
+          _engine.isFinished
+              ? () => setState(() => _phase = _Phase.finalBoard)
+              : _nextRound,
+        ),
+      ],
+    );
+  }
+
+  Color _rankColor(int rank) {
+    switch (rank) {
+      case 1:
+        return AppColors.gold;
+      case 2:
+        return const Color(0xFFC0C8D8);
+      case 3:
+        return const Color(0xFFCD7F32);
+      default:
+        return AppColors.border;
+    }
+  }
+
+  Widget _finalBoard() {
+    final ranking = _engine.ranking();
+    return Column(
+      children: [
+        _heading('FINAL LEADERBOARD', 'After ${widget.totalRounds} rounds'),
+        const SizedBox(height: 20),
+        Expanded(
+          child: ListView(
+            children: [
+              for (final rp in ranking)
+                _tile(
+                  _player(rp.playerId),
+                  selected: rp.rank == 1,
+                  leading: Container(
+                    width: 32,
+                    height: 32,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: _rankColor(rp.rank),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text('${rp.rank}',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: rp.rank <= 3
+                                ? AppColors.navy
+                                : AppColors.cream)),
+                  ),
+                  trailing: Text('${rp.total}',
+                      style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.gold)),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        GoldButton(
+            label: 'PLAY AGAIN',
+            onPressed: () => Navigator.of(context).pop()),
+        const SizedBox(height: 12),
+        SoftButton(
+            label: 'MAIN MENU',
+            onPressed: () =>
+                Navigator.of(context).popUntil((route) => route.isFirst)),
+      ],
+    );
+  }
+
+  Widget _body() {
+    switch (_phase) {
+      case _Phase.roundIntro:
+        return _roundIntro();
+      case _Phase.pickCard:
+        return _pickCard();
+      case _Phase.roleReveal:
+        return _roleReveal();
+      case _Phase.policeReveal:
+        return _policeReveal();
+      case _Phase.guess:
+        return _guess();
+      case _Phase.result:
+        return _resultView();
+      case _Phase.roundScore:
+        return _roundScore();
+      case _Phase.finalBoard:
+        return _finalBoard();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 300),
+            child: KeyedSubtree(
+              key: ValueKey('${_engine.currentRound}-${_phase.name}'),
+              child: _body(),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
