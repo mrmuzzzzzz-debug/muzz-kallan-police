@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import '../core/constants/app_images.dart';
 import '../core/constants/app_info.dart';
 import '../core/theme/app_theme.dart';
 import '../models/player_profile.dart';
 import '../services/profile_storage.dart';
 import '../widgets/muzz_buttons.dart';
 import '../widgets/player_shirt_icon.dart';
+import '../widgets/sprite_image.dart';
 import 'play_mode_screen.dart';
 import 'profile_screen.dart';
 import 'rules_screen.dart';
@@ -65,6 +67,8 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
   @override
   Widget build(BuildContext context) {
     final profile = _profile;
+    final logoWidth =
+        (MediaQuery.of(context).size.width - 80).clamp(200.0, 340.0).toDouble();
     return Scaffold(
       body: SafeArea(
         child: Padding(
@@ -91,48 +95,36 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
               ),
               Expanded(
                 child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.masks, size: 44, color: AppColors.gold),
-                          SizedBox(width: 18),
-                          Icon(Icons.shield_outlined,
-                              size: 44, color: AppColors.blue),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Semantics(
+                          label: AppInfo.gameTitle,
+                          child: SpriteImage(
+                              sprite: AppImages.titleLogo, width: logoWidth),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text('by ${AppInfo.companyName}',
+                            style: TextStyle(
+                                fontSize: 14, color: AppColors.muted)),
+                        if (profile != null) ...[
+                          const SizedBox(height: 20),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              PlayerShirtIcon(
+                                  color: profile.shirt.color, size: 28),
+                              const SizedBox(width: 10),
+                              Text(profile.name,
+                                  style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600)),
+                            ],
+                          ),
                         ],
-                      ),
-                      const SizedBox(height: 20),
-                      const Text(
-                        AppInfo.gameTitle,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 32,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.gold,
-                          height: 1.3,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text('by ${AppInfo.companyName}',
-                          style:
-                              TextStyle(fontSize: 14, color: AppColors.muted)),
-                      if (profile != null) ...[
-                        const SizedBox(height: 24),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            PlayerShirtIcon(
-                                color: profile.shirt.color, size: 28),
-                            const SizedBox(width: 10),
-                            Text(profile.name,
-                                style: const TextStyle(
-                                    fontSize: 16, fontWeight: FontWeight.w600)),
-                          ],
-                        ),
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
