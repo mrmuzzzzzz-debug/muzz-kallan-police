@@ -92,39 +92,50 @@ class _OfflineSetupScreenState extends State<OfflineSetupScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 28),
-                    const Text('Total players (including you)',
-                        style: TextStyle(fontSize: 13, color: AppColors.muted)),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
-                      children: [
-                        for (final n in counts)
-                          _OptionChip(
-                            label: '$n',
-                            selected: n == _players,
-                            onTap: () => setState(() => _players = n),
-                          ),
-                      ],
+                    const SizedBox(height: 20),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('Total players (including you)',
+                                style: TextStyle(
+                                    fontSize: 13, color: AppColors.muted)),
+                            const SizedBox(height: 12),
+                            Wrap(
+                              spacing: 10,
+                              runSpacing: 10,
+                              children: [
+                                for (final n in counts)
+                                  _OptionChip(
+                                    label: '$n',
+                                    selected: n == _players,
+                                    onTap: () => setState(() => _players = n),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 28),
+                            const Text('Number of rounds',
+                                style: TextStyle(
+                                    fontSize: 13, color: AppColors.muted)),
+                            const SizedBox(height: 12),
+                            Wrap(
+                              spacing: 10,
+                              runSpacing: 10,
+                              children: [
+                                for (final r in GameConfig.roundOptions)
+                                  _OptionChip(
+                                    label: '$r Rounds',
+                                    selected: r == _rounds,
+                                    onTap: () => setState(() => _rounds = r),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 28),
-                    const Text('Number of rounds',
-                        style: TextStyle(fontSize: 13, color: AppColors.muted)),
                     const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
-                      children: [
-                        for (final r in GameConfig.roundOptions)
-                          _OptionChip(
-                            label: '$r Rounds',
-                            selected: r == _rounds,
-                            onTap: () => setState(() => _rounds = r),
-                          ),
-                      ],
-                    ),
-                    const Spacer(),
                     if (_profile == null)
                       const Padding(
                         padding: EdgeInsets.only(bottom: 12),
@@ -163,20 +174,23 @@ class _OptionChip extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         constraints: const BoxConstraints(minWidth: 56, minHeight: 48),
-        padding: const EdgeInsets.symmetric(horizontal: 18),
-        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
         decoration: BoxDecoration(
           color: selected ? AppColors.gold : AppColors.card,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
               color: selected ? AppColors.gold : AppColors.border),
         ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-            color: selected ? AppColors.navy : AppColors.cream,
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: selected ? AppColors.navy : AppColors.cream,
+            ),
           ),
         ),
       ),
