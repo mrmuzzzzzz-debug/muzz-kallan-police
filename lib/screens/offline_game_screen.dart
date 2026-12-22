@@ -495,6 +495,15 @@ class _OfflineGameScreenState extends State<OfflineGameScreen> {
     }
   }
 
+  /// Points of one player in every round, for example "R1: 500   R2: 0".
+  String _roundSummary(String id) {
+    final parts = <String>[];
+    for (final r in _engine.results) {
+      parts.add('R${r.roundNumber}: ${r.points[id]}');
+    }
+    return parts.join('   ');
+  }
+
   Widget _finalBoard() {
     final ranking = _engine.ranking();
     return Column(
@@ -508,6 +517,7 @@ class _OfflineGameScreenState extends State<OfflineGameScreen> {
                 _tile(
                   _player(rp.playerId),
                   selected: rp.rank == 1,
+                  sub: _roundSummary(rp.playerId),
                   leading: Container(
                     width: 32,
                     height: 32,
