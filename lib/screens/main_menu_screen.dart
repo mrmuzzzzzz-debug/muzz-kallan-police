@@ -7,6 +7,8 @@ import '../widgets/muzz_buttons.dart';
 import '../widgets/player_shirt_icon.dart';
 import 'play_mode_screen.dart';
 import 'profile_screen.dart';
+import 'rules_screen.dart';
+import 'settings_screen.dart';
 
 class MainMenuScreen extends StatefulWidget {
   const MainMenuScreen({super.key});
@@ -80,7 +82,10 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                   SquareIconButton(
                     icon: Icons.settings_outlined,
                     tooltip: 'Settings',
-                    onPressed: () => _soon('Settings come in Stage 7'),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                          builder: (_) => const SettingsScreen()),
+                    ),
                   ),
                 ],
               ),
@@ -135,7 +140,9 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
               const SizedBox(height: 14),
               SoftButton(
                 label: 'RULES',
-                onPressed: () => _soon('Rules come in Stage 7'),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const RulesScreen()),
+                ),
               ),
               const SizedBox(height: 16),
               const Text('3–10 players',
