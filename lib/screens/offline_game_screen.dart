@@ -1,14 +1,18 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import '../core/constants/app_images.dart';
 import '../core/theme/app_theme.dart';
 import '../game_logic/game_engine.dart';
 import '../models/game_player.dart';
+import '../models/role.dart';
 import '../models/round_result.dart';
 import '../services/offline/ai_players.dart';
 import '../widgets/card_table.dart';
 import '../widgets/muzz_buttons.dart';
 import '../widgets/player_shirt_icon.dart';
+import '../widgets/role_image.dart';
+import '../widgets/sprite_image.dart';
 
 enum _Phase {
   roundIntro,
@@ -331,36 +335,41 @@ class _OfflineGameScreenState extends State<OfflineGameScreen> {
 
   Widget _roleReveal() {
     final role = _engine.roleOf(_me);
+    final variant = _engine.currentRound % 2;
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text('Your secret role',
-              style: TextStyle(fontSize: 14, color: AppColors.muted)),
-          const SizedBox(height: 16),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 40),
-            decoration: BoxDecoration(
-              color: AppColors.card,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: AppColors.gold, width: 2),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Your secret role',
+                style: TextStyle(fontSize: 14, color: AppColors.muted)),
+            const SizedBox(height: 16),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              decoration: BoxDecoration(
+                color: AppColors.card,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: AppColors.gold, width: 2),
+              ),
+              child: Column(
+                children: [
+                  RoleImage(role: role, variant: variant, width: 190),
+                  const SizedBox(height: 12),
+                  Text(role.malayalam,
+                      style: const TextStyle(
+                          fontSize: 38,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.gold)),
+                  const SizedBox(height: 4),
+                  Text(role.english,
+                      style: const TextStyle(
+                          fontSize: 16, color: AppColors.muted)),
+                ],
+              ),
             ),
-            child: Column(
-              children: [
-                Text(role.malayalam,
-                    style: const TextStyle(
-                        fontSize: 44,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.gold)),
-                const SizedBox(height: 6),
-                Text(role.english,
-                    style: const TextStyle(
-                        fontSize: 16, color: AppColors.muted)),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -368,17 +377,21 @@ class _OfflineGameScreenState extends State<OfflineGameScreen> {
   Widget _policeReveal() {
     final police = _player(_engine.policeId);
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _heading('POLICE', 'This player is the Police'),
-          const SizedBox(height: 24),
-          _tile(police,
-              selected: true,
-              sub: police.id == _me ? 'You are the Police' : null,
-              leading: const Icon(Icons.shield_outlined,
-                  color: AppColors.blue, size: 28)),
-        ],
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _heading('POLICE', 'This player is the Police'),
+            const SizedBox(height: 18),
+            RoleImage(role: Role.police, width: 180),
+            const SizedBox(height: 16),
+            _tile(police,
+                selected: true,
+                sub: police.id == _me ? 'You are the Police' : null,
+                leading: const Icon(Icons.shield_outlined,
+                    color: AppColors.blue, size: 28)),
+          ],
+        ),
       ),
     );
   }
@@ -418,19 +431,26 @@ class _OfflineGameScreenState extends State<OfflineGameScreen> {
     final kallan = _player(r.kallanId);
     final police = _player(r.policeId);
     final accused = _player(r.policeGuessId);
+    final width = MediaQuery.of(context).size.width - 48;
     return Column(
       children: [
         const Spacer(),
-        _heading(
-          r.caught ? 'KALLAN CAUGHT!' : 'KALLAN ESCAPED!',
-          '${police.name} accused ${accused.name}',
+        Semantics(
+          label: r.caught ? 'Kallan caught' : 'Kallan escaped',
+          child: SpriteImage(
+            sprite: r.caught ? AppImages.caught : AppImages.escaped,
+            width: width,
+          ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 8),
+        Text('${police.name} accused ${accused.name}',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 14, color: AppColors.muted)),
+        const SizedBox(height: 16),
         _tile(kallan,
             selected: true,
             sub: 'was the Kallan',
-            leading:
-                const Icon(Icons.masks, color: AppColors.gold, size: 28)),
+            leading: RoleImage(role: Role.kallan, width: 52)),
         const Spacer(),
         _gold('CONTINUE', () => setState(() => _phase = _Phase.roundScore)),
       ],
@@ -442,35 +462,42 @@ class _OfflineGameScreenState extends State<OfflineGameScreen> {
     final totals = _engine.totals;
     final sorted = widget.players.toList()
       ..sort((a, b) => totals[b.id]!.compareTo(totals[a.id]!));
+
+    int prajaSeen = 0;
+    final rows = <Widget>[];
+    for (final p in sorted) {
+      final role = r.roles[p.id]!;
+      int variant = 0;
+      if (role == Role.praja) {
+        variant = prajaSeen % 2;
+        prajaSeen++;
+      }
+      rows.add(
+        _tile(
+          p,
+          sub: '${role.malayalam} • ${role.english}',
+          leading: RoleImage(role: role, variant: variant, width: 44),
+          trailing: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('+${r.points[p.id]}',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w700, color: AppColors.gold)),
+              Text('Total ${totals[p.id]}',
+                  style: const TextStyle(
+                      fontSize: 12, color: AppColors.muted)),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Column(
       children: [
         _heading('ROUND ${r.roundNumber} RESULTS'),
         const SizedBox(height: 20),
-        Expanded(
-          child: ListView(
-            children: [
-              for (final p in sorted)
-                _tile(
-                  p,
-                  sub:
-                      '${r.roles[p.id]!.malayalam} • ${r.roles[p.id]!.english}',
-                  trailing: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('+${r.points[p.id]}',
-                          style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.gold)),
-                      Text('Total ${totals[p.id]}',
-                          style: const TextStyle(
-                              fontSize: 12, color: AppColors.muted)),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
+        Expanded(child: ListView(children: rows)),
         const SizedBox(height: 8),
         _gold(
           _engine.isFinished ? 'FINAL LEADERBOARD' : 'NEXT ROUND',
