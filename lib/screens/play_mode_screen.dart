@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
 import '../widgets/muzz_buttons.dart';
+import 'offline_setup_screen.dart';
 
 class PlayModeScreen extends StatelessWidget {
   const PlayModeScreen({super.key});
@@ -60,7 +61,10 @@ class PlayModeScreen extends StatelessWidget {
                 title: 'PLAY OFFLINE',
                 subtitle: 'You and AI players',
                 accent: AppColors.muted,
-                onTap: () => _soon(context, 'Offline play comes in Stage 5'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                      builder: (_) => const OfflineSetupScreen()),
+                ),
               ),
             ],
           ),
