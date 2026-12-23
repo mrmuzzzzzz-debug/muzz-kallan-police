@@ -5,6 +5,7 @@ import '../game_logic/game_config.dart';
 import '../services/lan/lan_protocol.dart';
 import '../widgets/muzz_buttons.dart';
 import '../widgets/player_shirt_icon.dart';
+import 'lan_game_screen.dart';
 
 class LanWaitingRoomScreen extends StatefulWidget {
   final LanConnection connection;
@@ -16,6 +17,32 @@ class LanWaitingRoomScreen extends StatefulWidget {
 
 class _LanWaitingRoomScreenState extends State<LanWaitingRoomScreen> {
   bool _leaving = false;
+  bool _navigated = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.connection.lobby.addListener(_onLobbyChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.connection.lobby.removeListener(_onLobbyChanged);
+    super.dispose();
+  }
+
+  /// When the host starts the game, every phone opens the game screen.
+  void _onLobbyChanged() {
+    final s = widget.connection.lobby.value;
+    if (s.started && !_navigated && mounted) {
+      _navigated = true;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => LanGameScreen(connection: widget.connection),
+        ),
+      );
+    }
+  }
 
   Future<void> _leave() async {
     if (_leaving) return;
@@ -142,7 +169,7 @@ class _LanWaitingRoomScreenState extends State<LanWaitingRoomScreen> {
 
   String _status(LobbyState s) {
     if (s.lost) return s.message ?? 'Connection lost.';
-    if (s.started) return 'All players are ready!';
+    if (s.started) return 'Starting the game…';
     if (!s.canStart) {
       return 'Waiting for at least ${GameConfig.minPlayers} players '
           '(${s.players.length}/${s.maxPlayers} joined).';
@@ -259,15 +286,6 @@ class _LanWaitingRoomScreenState extends State<LanWaitingRoomScreen> {
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
                             color: AppColors.gold)),
-                    if (s.started)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 6),
-                        child: Text(
-                            'Playing the game over LAN comes in the next update (Stage 8B).',
-                            textAlign: TextAlign.center,
-                            style:
-                                TextStyle(fontSize: 12, color: AppColors.muted)),
-                      ),
                     const SizedBox(height: 14),
                     if (s.lost)
                       GoldButton(label: 'BACK', onPressed: _leave)
