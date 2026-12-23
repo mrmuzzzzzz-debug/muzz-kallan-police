@@ -46,6 +46,12 @@ jobs:
       - name: Set app name
         run: sed -i 's/android:label="[^"]*"/android:label="കള്ളൻ AND പോലീസ്"/' build_app/android/app/src/main/AndroidManifest.xml
 
+      - name: Allow network access
+        run: |
+          M=build_app/android/app/src/main/AndroidManifest.xml
+          sed -i 's|<manifest xmlns:android="http://schemas.android.com/apk/res/android">|<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>\n    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>|' $M
+          grep -q 'android.permission.INTERNET' $M
+
       - name: Build APK
         working-directory: build_app
         run: |
