@@ -34,6 +34,9 @@ class LanClient implements LanConnection {
   ));
 
   @override
+  final ValueNotifier<GameView> game = ValueNotifier(const GameView());
+
+  @override
   bool get isHost => false;
 
   /// Connects and joins the room. Returns null if all is well,
@@ -64,6 +67,8 @@ class LanClient implements LanConnection {
           }
         } else if (t == 'lobby') {
           _onLobby(msg);
+        } else if (t == 'game') {
+          game.value = GameView.fromJson(msg);
         }
       },
       onDone: _onClosed,
@@ -78,8 +83,8 @@ class LanClient implements LanConnection {
       'color': me.colorIndex,
     }));
 
-    return wait.future
-        .timeout(const Duration(seconds: 6), onTimeout: () => 'The host did not answer');
+    return wait.future.timeout(const Duration(seconds: 6),
+        onTimeout: () => 'The host did not answer');
   }
 
   void _onLobby(Map<String, dynamic> m) {
@@ -113,9 +118,26 @@ class LanClient implements LanConnection {
     }
   }
 
+  void _send(Map<String, dynamic> m) {
+    try {
+      _ws?.add(jsonEncode(m));
+    } catch (_) {}
+  }
+
   @override
   Future<void> startGame() async {
     // Only the host can start the game.
+  }
+
+  @override
+  void pickCard(int card) => _send({'t': 'pick', 'card': card});
+
+  @override
+  void submitGuess(String playerId) => _send({'t': 'guess', 'id': playerId});
+
+  @override
+  void nextRound() {
+    // Only the host can go to the next round.
   }
 
   @override
