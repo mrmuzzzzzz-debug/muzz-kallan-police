@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
 import '../widgets/muzz_buttons.dart';
+import 'lan_menu_screen.dart';
 import 'offline_setup_screen.dart';
 
 class PlayModeScreen extends StatelessWidget {
@@ -54,7 +55,9 @@ class PlayModeScreen extends StatelessWidget {
                 title: 'PLAY VIA LAN',
                 subtitle: 'Same Wi-Fi or hotspot, no internet',
                 accent: AppColors.blue,
-                onTap: () => _soon(context, 'LAN play comes in Stage 8'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const LanMenuScreen()),
+                ),
               ),
               const SizedBox(height: 14),
               ModeCard(
